@@ -1,0 +1,97 @@
+# Learn more about Kombine: https://github.com/snowflakedb/kubernetes-platform-api/blob/main/kombine/README.md
+kind: Kombination
+apiVersion: kombine.snowflake.com/v1beta1
+# Used by Kombine to generate overlays for all the clusters that namespace is onboarded to.
+# Uncomment namespaceName configuration key, once the Kubernetes Portal PR activity is ready and then regenerate overlays.
+# Kombine uses onboarding configs (https://github.com/snowflakedb/k8sc-platform/tree/master/onboarding/configs), to
+# deduce the list of the clusters for your namespace, hence it requires the config file to be present.
+# namespaceName: {{ .NamespaceName }}
+bases:
+  # Include base/ directory as a Kustomize base.
+  - base: ../../base
+varDefsGroups:
+  - varDefs:
+      # Customizable name for each Kubernetes manifest.
+      BaseResourceName: {{ .BaseResourceName }}
+      # Whether to include the Deployment manifest in destination overlays.
+      IncludeDeploymentTemplate: {{ .WorkloadConfiguration.IncludeDeploymentTemplate }}
+      # Whether to include the CronJob manifest in destination overlays.
+      IncludeCronJobTemplate: {{ .WorkloadConfiguration.IncludeCronJobTemplate }}
+      # Whether to include the DaemonSet manifest in destination overlays.
+      IncludeDaemonSetTemplate: {{ .WorkloadConfiguration.IncludeDaemonSetTemplate }}
+      # Whether to include the StatefulSet manifest in destination overlays.
+      IncludeStatefulSetTemplate: {{ .WorkloadConfiguration.IncludeStatefulSetTemplate }}
+      # Workload (Deployment / StatefulSet / CronJob / Daemonset) specific configuration
+      WorkloadLabelKey: {{ .WorkloadConfiguration.LabelKey }}
+      WorkloadLabelValue: {{ .WorkloadConfiguration.LabelValue }}
+      WorkloadImageName: {{ .WorkloadConfiguration.ImageName }}
+      WorkloadImageTag: {{ .WorkloadConfiguration.ImageTag }}
+      WorkloadServiceAccountName: {{ .NamespaceName }}-sa
+      WorkloadVaultRole: k8s_{{ .NamespaceName }}_{{ .NamespaceName }}-sa
+      WorkloadResourcesMemory: {{ .WorkloadConfiguration.ContainerResources.Memory }}
+      WorkloadResourcesCPU: {{ .WorkloadConfiguration.ContainerResources.CPU }}
+      ServiceApplicationPort: {{ .WorkloadConfiguration.Network.ServiceApplicationPort }}
+      ContainerApplicationPort: {{ .WorkloadConfiguration.Network.ContainerApplicationPort }}
+      ContainerMetricsPort: {{ .WorkloadConfiguration.Network.ContainerMetricsPort }}
+      ContainerLivenessCheckPath: {{ .WorkloadConfiguration.Network.ContainerLivenessCheckPath }}
+      ContainerReadinessCheckPath: {{ .WorkloadConfiguration.Network.ContainerReadinessCheckPath }}
+      # CronJob dedicated configuration, as it is not a long-running process
+      CronJobImageName: {{ .WorkloadConfiguration.CronJobImageName }}
+      CronJobImageTag: {{ .WorkloadConfiguration.CronJobImageTag }}
+      # StatefulSet dedicated persistent storage configuration
+      PersistentStorageMountPath: {{ .WorkloadConfiguration.PersistentStorage.VolumeMountPath }}
+      PersistentStorageSize: {{ .WorkloadConfiguration.PersistentStorage.Size }}
+      # DaemonSet dedicated configuration
+      DaemonSetNodePoolLabelValue: {{ .WorkloadConfiguration.DaemonSetNodePoolLabelValue }}
+      # FUSE secrets dedicated configuration
+      IncludeFuseSecretsInjection: {{ .WorkloadConfiguration.FuseSecrets.IncludeSecretsInjection }}
+      FuseInjectorImageName: {{ .WorkloadConfiguration.FuseSecrets.InjectorImageName }}
+      FuseInjectorImageTag: {{ .WorkloadConfiguration.FuseSecrets.InjectorImageTag }}
+  # Specification of the encrypted secret value which will be contained within the ConfigMap, it has to be
+  # cluster-specific value due to the how FUSE secrets work. More info in README.
+  - varDefs:
+      FuseEncryptedDemoSecretValue: 'sf-crypt://universes/prod/services/k8s-config-repo-template/locations/sfc-or-dev-misc-k8s-1/secrets/example_demo_secret/b82547e7-a3b4-43d6-a4da-ce497d43c1b5:AQAAAU8KOnNmYy1vci1kZXYtbWlzYy1rOHMtMS9iMjhhNjY4NS1lODNjLTQ3ODQtYWNhOS1kNTVkNDgxMjkyNGQSzAF-KNixnYWSXuwyI6CXGpdGIo38yeV7iXMt8RU7-TxdHnAkRSRlNBYUJCNMXhyKG1BywE7SMUCJRtM5BcjAY6h1aLOTYONwDthLfnzV7H-iyyD4EtAnLC-C9yoTPD47uXbJGKcyoXKacFSAHaxte4CEDeQ5Tdhs4RgfyBcgA22cDrMH8oypPp9J2wcJtXiyAoqDdwPfKnENoYthHDn0CMARU3By0uymxcZfbxEkCESlSywKx7GRPc3xEEfMYzcFuBq0AgaFxVoObSQKBQYYFCJAYSsLPX3ZXQoQoDSPd4SGylF2-gXePK4LjOooumpe9ow5cgkZ29t1EK_r38defyi3fnDEIdioDKXCQI4Cyg_oPVcluVuRvI5aTrj0FS_jZZ3PXPvp7mWwvOxmjirC6h6caAiTBg=='
+    conditions:
+      - key: .Cluster.Name
+        operator: In
+        values: [ sfc-or-dev-misc-k8s-1 ]
+  - varDefs:
+      FuseEncryptedDemoSecretValue: 'sf-crypt://universes/prod/services/k8s-config-repo-template/locations/sfc-or-dev-misc-k8s-sandbox1/secrets/example_demo_secret/64634aec-57e8-4026-a20d-f18bc4a24e9d:AQAAAV0KQXNmYy1vci1kZXYtbWlzYy1rOHMtc2FuZGJveDEvMzQyMjI2MjYtNGNkMS00YTIwLWE1NTctZjk4Y2Q0YzAyYmNlEtMBkZhz4fJOEdXDPJOuybMnM3ORj0MxZfxBTBobArpcaMCXMHYIBtUmzyKJvTcs89yjCdfFl8NegBS5GYiMKCgCJx_LeBi6aWR3D3l-dxG4RTFYrNVb5rumMba4nQfasWtIQGSOA-CtPbNmvvScYEyKJpgjL-udVXMkbNpY5B7s0_Awzfb3XzqNme0nYWn63PK8CpMVmw-9YaZdv2BonrRJcTJEWKPerBbuvZYHh1ZKTr8D3f6s2Cl22XCeaz4MLUE0Wdl1wnvZTRQsthq1N160RpuhThgUIkCemxlr2FF4_E0xXwOBJzSCtqLvvU_h1e7XywFS-5rAVKEpTMxcN7Ki54CtgWSQO5BzA5CKngZbGDLZ0rmplRsbA1EpBsqw69stVWi8ryF3ImMRKJmaEJXIJtobx47SaMgez4Vj'
+    conditions:
+      - key: .Cluster.Name
+        operator: In
+        values: [ sfc-or-dev-misc-k8s-sandbox1 ]
+  - varDefs:
+      FuseEncryptedDemoSecretValue: 'sf-crypt://universes/prod/services/k8s-config-repo-template/locations/gke-us-central1-dev-2/secrets/example_demo_secret/f6cbe4ef-a0cd-43f4-9177-498f3b597d45:AQAAAU8KOmdrZS11cy1jZW50cmFsMS1kZXYtMi9kMThiNDlmMi1hOTQ4LTQxNjYtYTFjZC04ZDdmMjRhMzQzYWISzAE-HSvGausX9RL-SNGQ4v_abNOfd8w_hwF0dFQN3NUM2HgEszL3i4TNW1C-g7B6K-ODhefvP_RIgft4i7pGb3GOj0k8hX4W2B1uyI4Es1tAJKfuS_M-I3qqEUpUFLSDNKhg30ecGooQFj20Ht0ICEcntGkt76ZL__xaedFD7-wQalsms-e843O1HhU-784J0FbjWhDlxOYDr5Zi8w22OnVK7CFwwLbNKmMlgbiQqkozgnuN781wGC86dBEuCGYGrV7Zv43SRyWbkWbWviYYFCJAPUuahutnY7akpcc7pectJ1LZGqdebVdmTEez7FinKqvf95hZxGfPOr2nIVaVp-78iSiQiGV4zx6vQgvziEsNW_S0F92oXNM3vuRB3TEx-JW4IOVTcq7jwEyUY2URay-cTs-cfA=='
+    conditions:
+      - key: .Cluster.Name
+        operator: In
+        values: [ gke-us-central1-dev-2 ]
+  - varDefs:
+      FuseEncryptedDemoSecretValue: 'sf-crypt://universes/prod/services/k8s-config-repo-template/locations/eastus2k8sdev1/secrets/example_demo_secret/23a2bea5-e22e-48bd-be80-63ff6a509aa6:AQAAAUEKM2Vhc3R1czJrOHNkZXYxLzBkZGY5OGE4LTNlZDUtNDIwMS04Njk3LWNmYzBkNDE1YWU3ZBLFAStbAJsoBe1lLFRJrbU8xXqhh78yba0GVhWOmgyIM7E1icVYezcouEIrlU7ul8ZaQUeISyRQAj9RnEi1gE05wHv7oZyh_cc6YXXEJgMH9WW2wf2MrB_mKLIj2YDa59cYbNt8AhTcnoT7jfmWTizLvjZSd-IizzHbDalH8IS_2yopOZRNbwxcMCj5JM5DCXiUh3M-aZ6vQRqMBCeOjfoGXtcw1oG-BLavQMm92jlZ1myK2KZHQMlMGb8qa1nQZ0f22MmMuE6KGBQiQO_IRDO0PjhN0c06RgxVENXnNuiirhm_AXOPPUIhXdfBroHWjZVVDvnEVm5m8z3vsTgpcGaf0d0hZXsy9wZdCShtEdvVwlTGDTubBEFWsEk9UO2hl9INfxUabePHiC_3Iyq7kso='
+    conditions:
+      - key: .Cluster.Name
+        operator: In
+        values: [ eastus2k8sdev1 ]
+
+# List of the template manifests to be rendered and included within the result overlays
+resourceGroups:
+  - fileNames:
+    - srcName: env-configmap.yaml.tmpl
+      dstName: env-configmap.yaml
+    - srcName: fuse-configmap.yaml.tmpl
+      dstName: fuse-configmap.yaml
+    - srcName: service.yaml.tmpl
+      dstName: service.yaml
+    - srcName: pdb.yaml.tmpl
+      dstName: pdb.yaml
+    - srcName: hpa.yaml.tmpl
+      dstName: hpa.yaml
+    - srcName: cronjob.yaml.tmpl
+      dstName: cronjob.yaml
+    - srcName: deployment.yaml.tmpl
+      dstName: deployment.yaml
+    - srcName: daemonset.yaml.tmpl
+      dstName: daemonset.yaml
+    - srcName: statefulset.yaml.tmpl
+      dstName: statefulset.yaml

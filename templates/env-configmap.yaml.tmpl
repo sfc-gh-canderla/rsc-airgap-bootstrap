@@ -1,0 +1,8 @@
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: '{{ .Vars.BaseResourceName }}-env'
+data:
+  {{- /* Example entry with overlay-specific cluster name rendered by Kombine. */}}
+  clusterName: '{{ .Cluster.Name }}'
