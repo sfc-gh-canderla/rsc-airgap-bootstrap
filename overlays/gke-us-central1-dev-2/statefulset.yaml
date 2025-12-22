@@ -1,0 +1,118 @@
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: 'k8s-config-repo'
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      'app': 'k8s-config-repo-template-statefulset'
+  serviceName: 'k8s-config-repo'
+  volumeClaimTemplates:
+    - apiVersion: v1
+      kind: PersistentVolumeClaim
+      metadata:
+        name: storage
+      spec:
+        accessModes:
+        - ReadWriteOnce
+        resources:
+          requests:
+            storage: '32Gi'
+        volumeMode: Filesystem
+  template:
+    metadata:
+      labels:
+        'app': 'k8s-config-repo-template-statefulset'
+      annotations:
+        vault.hashicorp.com/agent-inject: "true"
+        vault.hashicorp.com/agent-pre-populate: "false"
+        vault.hashicorp.com/role: 'k8s_k8s-config-repo-template_k8s-config-repo-template-sa'
+    spec:
+      serviceAccountName: 'k8s-config-repo-template-sa'
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - topologyKey: "kubernetes.io/hostname"
+              labelSelector:
+                matchExpressions:
+                  - key: 'app'
+                    operator: In
+                    values:
+                      - 'k8s-config-repo-template-statefulset'
+      containers:
+        - name: 'k8s-config-repo'
+          image: 'platform/k8s-project-template-node:a0b882d'
+          envFrom:
+            - configMapRef:
+                name: 'k8s-config-repo-env'
+          volumeMounts:
+            - mountPath: '/mnt/data'
+              name: storage
+            - mountPath: /tmp
+              name: tmp-volume
+            - name: encrypted-secrets-volume
+              mountPath: /secrets/encrypted
+            - name: decrypted-secrets-volume
+              mountPath: /secrets/decrypted
+          ports:
+            - containerPort: 8080
+              name: http-metrics
+              protocol: TCP
+            - containerPort: 8080
+              name: http-app
+              protocol: TCP
+          resources:
+            requests:
+              memory: '0.25Gi'
+              cpu: '0.25'
+            limits:
+              memory: '0.25Gi'
+              cpu: '0.25'
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - all
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 2000
+      initContainers:
+        - name: fuse-secrets-init-container
+          image: fuse/fuse-secrets-init-container:763-27ee6705
+          imagePullPolicy: Always
+          args:
+            - "--encrypted_secrets_path=/secrets/encrypted"
+            - "--decrypted_secrets_path=/secrets/decrypted"
+          volumeMounts:
+            - name: encrypted-secrets-volume
+              mountPath: /secrets/encrypted
+            - name: decrypted-secrets-volume
+              mountPath: /secrets/decrypted
+          resources:
+            limits:
+              memory: 128M
+              cpu: "0.2"
+      volumes:
+        - name: tmp-volume
+          emptyDir: {}
+        - name: encrypted-secrets-volume
+          configMap:
+            name: k8s-config-repo-fuse
+        - name: decrypted-secrets-volume
+          emptyDir:
+            medium: "Memory"

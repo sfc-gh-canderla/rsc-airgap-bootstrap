@@ -1,0 +1,89 @@
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: 'k8s-config-repo'
+spec:
+  schedule: "*/15 * * * *"
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 1
+  jobTemplate:
+    spec:
+      template:
+        metadata:
+          labels:
+            'app': 'k8s-config-repo-template-cronjob'
+          annotations:
+            vault.hashicorp.com/agent-inject: "true"
+            vault.hashicorp.com/agent-enable-quit: "true"
+            vault.hashicorp.com/agent-pre-populate: "false"
+            vault.hashicorp.com/role: 'k8s_k8s-config-repo-template_k8s-config-repo-template-sa'
+        spec:
+          restartPolicy: OnFailure
+          serviceAccountName: 'k8s-config-repo-template-sa'
+          affinity:
+            nodeAffinity:
+              requiredDuringSchedulingIgnoredDuringExecution:
+                nodeSelectorTerms:
+                  - matchExpressions:
+                      - key: kubernetes.io/arch
+                        operator: In
+                        values:
+                          - amd64
+          containers:
+            - name: 'k8s-config-repo'
+              image: 'platform/platform-debug-client:244f7cb'
+              envFrom:
+                - configMapRef:
+                    name: 'k8s-config-repo-env'
+              command:
+                - /bin/sh
+                - -c
+                - >-1
+                  trap "curl --max-time 2 -s -f -X POST http://localhost:8200/agent/v1/quit;
+                  curl --max-time 2 -s -f -X POST http://127.0.0.1:15000/quitquitquit;" EXIT;
+
+                  echo 'Successfully executed job' && sleep 30;
+              volumeMounts:
+                - name: encrypted-secrets-volume
+                  mountPath: /secrets/encrypted
+                - name: decrypted-secrets-volume
+                  mountPath: /secrets/decrypted
+              resources:
+                limits:
+                  cpu: '0.25'
+                  memory: '0.25Gi'
+                requests:
+                  cpu: '0.25'
+                  memory: '0.25Gi'
+              securityContext:
+                readOnlyRootFilesystem: false
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop:
+                    - all
+          initContainers:
+            - name: fuse-secrets-init-container
+              image: fuse/fuse-secrets-init-container:763-27ee6705
+              imagePullPolicy: Always
+              args:
+                - "--encrypted_secrets_path=/secrets/encrypted"
+                - "--decrypted_secrets_path=/secrets/decrypted"
+              volumeMounts:
+                - name: encrypted-secrets-volume
+                  mountPath: /secrets/encrypted
+                - name: decrypted-secrets-volume
+                  mountPath: /secrets/decrypted
+              resources:
+                limits:
+                  memory: 128M
+                  cpu: "0.2"
+          volumes:
+            - name: encrypted-secrets-volume
+              configMap:
+                name: k8s-config-repo-fuse
+            - name: decrypted-secrets-volume
+              emptyDir:
+                medium: "Memory"
+      backoffLimit: 4
+

@@ -1,0 +1,8 @@
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: 'k8s-config-repo-fuse'
+data:
+  demo-secret: 'sf-crypt://universes/prod/services/k8s-config-repo-template/locations/gke-us-central1-dev-2/secrets/example_demo_secret/f6cbe4ef-a0cd-43f4-9177-498f3b597d45:AQAAAU8KOmdrZS11cy1jZW50cmFsMS1kZXYtMi9kMThiNDlmMi1hOTQ4LTQxNjYtYTFjZC04ZDdmMjRhMzQzYWISzAE-HSvGausX9RL-SNGQ4v_abNOfd8w_hwF0dFQN3NUM2HgEszL3i4TNW1C-g7B6K-ODhefvP_RIgft4i7pGb3GOj0k8hX4W2B1uyI4Es1tAJKfuS_M-I3qqEUpUFLSDNKhg30ecGooQFj20Ht0ICEcntGkt76ZL__xaedFD7-wQalsms-e843O1HhU-784J0FbjWhDlxOYDr5Zi8w22OnVK7CFwwLbNKmMlgbiQqkozgnuN781wGC86dBEuCGYGrV7Zv43SRyWbkWbWviYYFCJAPUuahutnY7akpcc7pectJ1LZGqdebVdmTEez7FinKqvf95hZxGfPOr2nIVaVp-78iSiQiGV4zx6vQgvziEsNW_S0F92oXNM3vuRB3TEx-JW4IOVTcq7jwEyUY2URay-cTs-cfA=='
+

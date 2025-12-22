@@ -1,0 +1,25 @@
+---
+{{- if eq .Vars.IncludeDeploymentTemplate "true" }}
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: '{{ .Vars.BaseResourceName }}-deployment'
+spec:
+  maxUnavailable: 2
+  selector:
+    matchLabels:
+      '{{ .Vars.WorkloadLabelKey }}': '{{ .Vars.WorkloadLabelValue }}-deployment'
+---
+{{- end}}
+{{- if eq .Vars.IncludeStatefulSetTemplate "true" }}
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: '{{ .Vars.BaseResourceName }}-statefulset'
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      '{{ .Vars.WorkloadLabelKey }}': '{{ .Vars.WorkloadLabelValue }}-statefulset'
+---
+{{- end}}

@@ -1,0 +1,7 @@
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: 'k8s-config-repo-env'
+data:
+  clusterName: 'eastus2k8sdev1'

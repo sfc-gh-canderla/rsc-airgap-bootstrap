@@ -1,0 +1,14 @@
+---
+kind: Kustomization
+apiVersion: kustomize.config.k8s.io/v1beta1
+resources:
+  - env-configmap.yaml
+  - fuse-configmap.yaml
+  - service.yaml
+  - pdb.yaml
+  - hpa.yaml
+  - cronjob.yaml
+  - deployment.yaml
+  - daemonset.yaml
+  - statefulset.yaml
+  - ../../base
