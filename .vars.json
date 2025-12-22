@@ -1,0 +1,38 @@
+{
+  "github_team_name": "<REPLACE WITH YOUR GITHUB TEAM NAME>",
+  "NamespaceName": "<REPLACE WITH YOUR NAMESPACE NAME>",
+  "BaseResourceName": "<REPLACE WITH YOUR BASE CUSTOM KUBERNETES RESOURCE NAME>",
+  "WorkloadConfiguration": {
+    "IncludeDeploymentTemplate": true,
+    "IncludeCronJobTemplate": false,
+    "IncludeDaemonSetTemplate": false,
+    "IncludeStatefulSetTemplate": false,
+    "ImageName": "<REPLACE WITH IMAGE NAME>",
+    "ImageTag": "<REPLACE WITH IMAGE TAG>",
+    "CronJobImageName": "<REPLACE WITH IMAGE NAME>",
+    "CronJobImageTag": "<REPLACE WITH IMAGE TAG>",
+    "DaemonSetNodePoolLabelValue": "<REPLACE WITH LABEL VALUE CORRESPONDING TO DAEMONSET'S NODE POOL>",
+    "LabelKey": "<REPLACE WITH LABEL KEY>",
+    "LabelValue": "<REPLACE WITH LABEL VALUE>",
+    "Network": {
+      "ServiceApplicationPort": "<REPLACE WITH SERVICE PORT WHERE APPLICATION APPLICATION WILL BE ACCESSIBLE>",
+      "ContainerApplicationPort": "<REPLACE WITH PORT WHERE CONTAINER APPLICATION ENDPOINTS ARE EXPOSED>",
+      "ContainerMetricsPort": "<REPLACE WITH PORT WHERE CONTAINER METRIC ENDPOINT IS EXPOSED>",
+      "ContainerLivenessCheckPath": "<REPLACE WITH URL ENDPOINT WHERE LIVENESS PROBE IS EXPOSED>",
+      "ContainerReadinessCheckPath": "<REPLACE WITH URL ENDPOINT WHERE READINESS PROBE IS EXPOSED>"
+    },
+    "ContainerResources": {
+      "Memory": "<REPLACE WITH WORKLOAD MEMORY REQUESTS / LIMITS NUMBER [Gi]>",
+      "CPU": "<REPLACE WITH WORKLOAD CPU REQUESTS / LIMITS NUMBER [vCPU]>"
+    },
+    "PersistentStorage": {
+      "VolumeMountPath": "<REPLACE WITH PATH WHERE DYNAMICALLY-PROVISIONED PERSISTENT STORAGE WILL BE MOUNTED>",
+      "Size": "<REPLACE WITH THE SIZE OF PERSISTENT STORAGE WHICH WILL BE PROVISIONED [GI]>"
+    },
+    "FuseSecrets": {
+      "IncludeSecretsInjection": false,
+      "InjectorImageName": "fuse/fuse-secrets-init-container",
+      "InjectorImageTag": "<REPLACE WITH FUSE INJECTOR IMAGE TAG>"
+    }
+  }
+}

@@ -1,0 +1,102 @@
+---
+{{- if eq .Vars.IncludeCronJobTemplate "true" }}
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: '{{ .Vars.BaseResourceName }}'
+spec:
+  {{- /* Running every 15 minutes. */}}
+  schedule: "*/15 * * * *"
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 1
+  jobTemplate:
+    spec:
+      template:
+        metadata:
+          labels:
+            '{{ .Vars.WorkloadLabelKey }}': '{{ .Vars.WorkloadLabelValue }}-cronjob'
+          annotations:
+            {{- /* Vault-specific annotations to inject the sidecar & allow killing it. */}}
+            vault.hashicorp.com/agent-inject: "true"
+            vault.hashicorp.com/agent-enable-quit: "true"
+            vault.hashicorp.com/agent-pre-populate: "false"
+            vault.hashicorp.com/role: '{{ .Vars.WorkloadVaultRole }}'
+        spec:
+          restartPolicy: OnFailure
+          serviceAccountName: '{{ .Vars.WorkloadServiceAccountName }}'
+          affinity:
+            {{- /* Example node affinity to run the jobs on amd64 nodes only. */}}
+            nodeAffinity:
+              requiredDuringSchedulingIgnoredDuringExecution:
+                nodeSelectorTerms:
+                  - matchExpressions:
+                      - key: kubernetes.io/arch
+                        operator: In
+                        values:
+                          - amd64
+          containers:
+            - name: '{{ .Vars.BaseResourceName }}'
+              image: '{{ .Vars.CronJobImageName }}:{{ .Vars.CronJobImageTag }}'
+              {{- /* Example consumption of ConfigMap to be the source of additional env variables. */}}
+              envFrom:
+                - configMapRef:
+                    name: '{{ .Vars.BaseResourceName }}-env'
+              {{- /* Outputting "Successfully executed job" and making sure that Vault & Istio sidecars
+               get terminated in the end, so the job can be completed.". */}}
+              command:
+                - /bin/sh
+                - -c
+                - >-1
+                  trap "curl --max-time 2 -s -f -X POST http://localhost:8200/agent/v1/quit;
+                  curl --max-time 2 -s -f -X POST http://127.0.0.1:15000/quitquitquit;" EXIT;
+
+                  echo 'Successfully executed job' && sleep 30;
+          {{- /* Mounting volumes with both encrypted & decrypted FUSE secrets data.  */}}
+          {{- if eq .Vars.IncludeFuseSecretsInjection "true" }}
+              volumeMounts:
+                - name: encrypted-secrets-volume
+                  mountPath: /secrets/encrypted
+                - name: decrypted-secrets-volume
+                  mountPath: /secrets/decrypted
+          {{- end }}
+              resources:
+                limits:
+                  cpu: '{{ .Vars.WorkloadResourcesCPU }}'
+                  memory: '{{ .Vars.WorkloadResourcesMemory }}Gi'
+                requests:
+                  cpu: '{{ .Vars.WorkloadResourcesCPU }}'
+                  memory: '{{ .Vars.WorkloadResourcesMemory }}Gi'
+              securityContext:
+                readOnlyRootFilesystem: false
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop:
+                    - all
+        {{- /* FUSE init container is decrypting the mounted ConfigMap secret data and outputting it to the in-memory volume. */}}
+        {{- if eq .Vars.IncludeFuseSecretsInjection "true" }}
+          initContainers:
+            - name: fuse-secrets-init-container
+              image: {{ .Vars.FuseInjectorImageName }}:{{ .Vars.FuseInjectorImageTag }}
+              imagePullPolicy: Always
+              args:
+                - "--encrypted_secrets_path=/secrets/encrypted"
+                - "--decrypted_secrets_path=/secrets/decrypted"
+              volumeMounts:
+                - name: encrypted-secrets-volume
+                  mountPath: /secrets/encrypted
+                - name: decrypted-secrets-volume
+                  mountPath: /secrets/decrypted
+              resources:
+                limits:
+                  memory: 128M
+                  cpu: "0.2"
+          volumes:
+            - name: encrypted-secrets-volume
+              configMap:
+                name: {{ .Vars.BaseResourceName }}-fuse
+            - name: decrypted-secrets-volume
+              emptyDir:
+                medium: "Memory"
+        {{- end }}
+      backoffLimit: 4
+{{ end }}

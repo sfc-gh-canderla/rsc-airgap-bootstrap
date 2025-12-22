@@ -1,0 +1,10 @@
+---
+{{- if eq .Vars.IncludeFuseSecretsInjection "true" }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: '{{ .Vars.BaseResourceName }}-fuse'
+data:
+  {{- /* Example entry with FUSE encrypted secret. */}}
+  demo-secret: '{{ .Vars.FuseEncryptedDemoSecretValue }}'
+{{ end }}

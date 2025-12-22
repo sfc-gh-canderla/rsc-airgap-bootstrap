@@ -1,0 +1,38 @@
+{
+  "github_team_name": "kubernetes-team",
+  "NamespaceName": "k8s-config-repo-template",
+  "BaseResourceName": "k8s-config-repo",
+  "WorkloadConfiguration": {
+    "IncludeDeploymentTemplate": true,
+    "IncludeCronJobTemplate": true,
+    "IncludeDaemonSetTemplate": true,
+    "IncludeStatefulSetTemplate": true,
+    "ImageName": "platform/k8s-project-template-node",
+    "ImageTag": "a0b882d",
+    "CronJobImageName": "platform/platform-debug-client",
+    "CronJobImageTag": "244f7cb",
+    "DaemonSetNodePoolLabelValue": "platform-demo-pool",
+    "LabelKey": "app",
+    "LabelValue": "k8s-config-repo-template",
+    "Network": {
+      "ServiceApplicationPort": "8090",
+      "ContainerApplicationPort": "8080",
+      "ContainerMetricsPort": "8080",
+      "ContainerLivenessCheckPath": "/healthz",
+      "ContainerReadinessCheckPath": "/healthz"
+    },
+    "ContainerResources": {
+      "Memory": "0.25",
+      "CPU": "0.25"
+    },
+    "PersistentStorage": {
+      "VolumeMountPath": "/mnt/data",
+      "Size": "32"
+    },
+    "FuseSecrets": {
+      "IncludeSecretsInjection": true,
+      "InjectorImageName": "fuse/fuse-secrets-init-container",
+      "InjectorImageTag": "709-20390753"
+    }
+  }
+}

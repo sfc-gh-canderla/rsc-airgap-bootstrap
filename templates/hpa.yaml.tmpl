@@ -1,0 +1,43 @@
+---
+{{- if eq .Vars.IncludeDeploymentTemplate "true" }}
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: '{{ .Vars.BaseResourceName }}-deployment'
+spec:
+  maxReplicas: 5
+  metrics:
+    - resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 60
+      type: Resource
+  minReplicas: 3
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: '{{ .Vars.BaseResourceName }}'
+---
+{{- end }}
+{{- if eq .Vars.IncludeStatefulSetTemplate "true" }}
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: '{{ .Vars.BaseResourceName }}-statefulset'
+spec:
+  maxReplicas: 3
+  metrics:
+    - resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 60
+      type: Resource
+  minReplicas: 2
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: StatefulSet
+    name: '{{ .Vars.BaseResourceName }}'
+---
+{{- end }}

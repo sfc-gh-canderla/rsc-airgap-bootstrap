@@ -1,0 +1,17 @@
+---
+name: PR Lint
+on:
+  pull_request:
+    types: [synchronize, opened, edited, reopened]
+jobs:
+  pr-lint:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: morrisoncole/pr-lint-action@51f3cfabaf5d46f94e54524214e45685f0401b2a
+        with:
+          title-regex: "(SNOW|snow|PROD|prod|PRODSEC|prodsec)-[0-9]+"
+          on-failed-regex-fail-action: true
+          on-failed-regex-request-changes: false
+          on-failed-regex-create-review: false
+          on-failed-regex-comment: "Please prefix your PR title with a SNOW JIRA ticket number, e.g. 'SNOW-123456:'."
+          repo-token: "${{ secrets.GITHUB_TOKEN }}"

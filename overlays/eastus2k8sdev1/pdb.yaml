@@ -1,0 +1,21 @@
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: 'k8s-config-repo-deployment'
+spec:
+  maxUnavailable: 2
+  selector:
+    matchLabels:
+      'app': 'k8s-config-repo-template-deployment'
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: 'k8s-config-repo-statefulset'
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      'app': 'k8s-config-repo-template-statefulset'
+---

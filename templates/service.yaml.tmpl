@@ -1,0 +1,41 @@
+---
+{{- if eq .Vars.IncludeDeploymentTemplate "true" }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: '{{ .Vars.BaseResourceName }}-deployment'
+spec:
+  selector:
+    '{{ .Vars.WorkloadLabelKey }}': '{{ .Vars.WorkloadLabelValue }}-deployment'
+  type: ClusterIP
+  ports:
+    - name: http-metrics
+      port: {{ .Vars.ContainerMetricsPort }}
+      protocol: TCP
+      targetPort: {{ .Vars.ContainerMetricsPort }}
+    - name: http-app
+      port: {{ .Vars.ServiceApplicationPort }}
+      protocol: TCP
+      targetPort: {{ .Vars.ContainerApplicationPort }}
+---
+{{- end }}
+{{- if eq .Vars.IncludeStatefulSetTemplate "true" }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: '{{ .Vars.BaseResourceName }}-statefulset'
+spec:
+  selector:
+    '{{ .Vars.WorkloadLabelKey }}': '{{ .Vars.WorkloadLabelValue }}-statefulset'
+  type: ClusterIP
+  ports:
+    - name: http-metrics
+      port: {{ .Vars.ContainerMetricsPort }}
+      protocol: TCP
+      targetPort: {{ .Vars.ContainerMetricsPort }}
+    - name: http-app
+      port: {{ .Vars.ServiceApplicationPort }}
+      protocol: TCP
+      targetPort: {{ .Vars.ContainerApplicationPort }}
+---
+{{- end }}

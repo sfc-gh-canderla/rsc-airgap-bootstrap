@@ -1,0 +1,120 @@
+---
+{{- if eq .Vars.IncludeDaemonSetTemplate "true" }}
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: '{{ .Vars.BaseResourceName }}'
+spec:
+  selector:
+    matchLabels:
+      '{{ .Vars.WorkloadLabelKey }}': '{{ .Vars.WorkloadLabelValue }}-daemonset'
+  template:
+    metadata:
+      labels:
+        '{{ .Vars.WorkloadLabelKey }}': '{{ .Vars.WorkloadLabelValue }}-daemonset'
+      annotations:
+        {{- /* Annotation-based injection of the Vault sidecar, so it's possible to inject Vault secrets. */}}
+        vault.hashicorp.com/agent-inject: "true"
+        vault.hashicorp.com/agent-pre-populate: "false"
+        vault.hashicorp.com/role: '{{ .Vars.WorkloadVaultRole }}'
+    spec:
+      serviceAccountName: '{{ .Vars.WorkloadServiceAccountName }}'
+      {{- /* Node affinity rule described below ensures, that this DaemonSet's pods (node label-based selection)
+       will be scheduled onto the dedicated node pool. */}}
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+            - matchExpressions:
+              - key: workergroup
+                operator: In
+                values:
+                - '{{ .Vars.DaemonSetNodePoolLabelValue }}'
+      {{- /* Toleration to the dedicated node pool's taint, so the pods are able to be scheduled properly. */}}
+      tolerations:
+        - effect: NoSchedule
+          key: workergroup
+          value: '{{ .Vars.DaemonSetNodePoolLabelValue }}'
+      containers:
+        - name: '{{ .Vars.BaseResourceName }}'
+          image: '{{ .Vars.WorkloadImageName }}:{{ .Vars.WorkloadImageTag }}'
+          {{- /* Example consumption of ConfigMap to be the source of additional env variables. */}}
+          envFrom:
+            - configMapRef:
+                name: '{{ .Vars.BaseResourceName }}-env'
+          ports:
+            - containerPort: {{ .Vars.ContainerMetricsPort }}
+              name: http-metrics
+              protocol: TCP
+            - containerPort: {{ .Vars.ContainerApplicationPort }}
+              name: http-app
+              protocol: TCP
+          volumeMounts:
+            - name: tmp-volume
+              mountPath: /tmp
+          {{- /* Mounting volumes with both encrypted & decrypted FUSE secrets data.  */}}
+          {{- if eq .Vars.IncludeFuseSecretsInjection "true" }}
+            - name: encrypted-secrets-volume
+              mountPath: /secrets/encrypted
+            - name: decrypted-secrets-volume
+              mountPath: /secrets/decrypted
+          {{- end }}
+          resources:
+            requests:
+              memory: '{{ .Vars.WorkloadResourcesMemory }}Gi'
+              cpu: '{{ .Vars.WorkloadResourcesCPU }}'
+            limits:
+              memory: '{{ .Vars.WorkloadResourcesMemory }}Gi'
+              cpu: '{{ .Vars.WorkloadResourcesCPU }}'
+          livenessProbe:
+            httpGet:
+              path: {{ .Vars.ContainerLivenessCheckPath }}
+              port: {{ .Vars.ContainerMetricsPort }}
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          readinessProbe:
+            httpGet:
+              path: {{ .Vars.ContainerReadinessCheckPath }}
+              port: {{ .Vars.ContainerMetricsPort }}
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - all
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 2000
+    {{- /* FUSE init container is decrypting the mounted ConfigMap secret data and outputting it to the in-memory volume. */}}
+    {{- if eq .Vars.IncludeFuseSecretsInjection "true" }}
+      initContainers:
+        - name: fuse-secrets-init-container
+          image: {{ .Vars.FuseInjectorImageName }}:{{ .Vars.FuseInjectorImageTag }}
+          imagePullPolicy: Always
+          args:
+            - "--encrypted_secrets_path=/secrets/encrypted"
+            - "--decrypted_secrets_path=/secrets/decrypted"
+          volumeMounts:
+            - name: encrypted-secrets-volume
+              mountPath: /secrets/encrypted
+            - name: decrypted-secrets-volume
+              mountPath: /secrets/decrypted
+          resources:
+            limits:
+              memory: 128M
+              cpu: "0.2"
+    {{- end }}
+      volumes:
+        - name: tmp-volume
+          emptyDir: {}
+      {{- if eq .Vars.IncludeFuseSecretsInjection "true" }}
+        - name: encrypted-secrets-volume
+          configMap:
+            name: {{ .Vars.BaseResourceName }}-fuse
+        - name: decrypted-secrets-volume
+          emptyDir:
+            medium: "Memory"
+      {{- end }}
+{{ end }}
